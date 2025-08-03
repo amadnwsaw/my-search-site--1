@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NovaSeek 後台管理</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Roboto&display=swap" rel="stylesheet">
+  <style>
+    body {
+      margin: 0; padding: 24px;
+      font-family: 'Roboto', sans-serif;
+      background: #0a0a1a; color: #eee;
+    }
+    h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 2rem; color: #a178ff;
+    }
+    form {
+      display: flex; flex-direction: column;
+      max-width: 500px;
+      gap: 12px;
+    }
+    input, textarea, button {
+      padding: 12px;
+      border-radius: 8px;
+      border: none;
+      outline: none;
+      font-size: 1rem;
+    }
+    input, textarea {
+      background: #1c1c40; color: #eee;
+    }
+    button {
+      background: linear-gradient(135deg, #7050ff, #512ecc);
+      color: white;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .item {
+      background: #1c1c40;
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: 12px;
+    }
+    .item h3 { margin: 0 0 6px 0; }
+    .item p, .item small { margin: 4px 0; color: #bbb; }
+  </style>
+</head>
+<body>
+  <h1>NovaSeek 後台管理</h1>
+  <form id="addItemForm">
+    <input type="text" id="title" placeholder="標題" required />
+    <input type="text" id="category" placeholder="分類 (如 動漫 / 電影 / 遊戲)" />
+    <textarea id="description" placeholder="描述內容"></textarea>
+    <input type="url" id="image" placeholder="圖片網址 (可空白)" />
+    <button type="submit">新增資料</button>
+  </form>
+
+  <div id="itemList"></div>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.3.0/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      addDoc,
+      getDocs,
+      deleteDoc,
+      doc
+    } from "https://www.gstatic.com/firebasejs/10.3.0/firebase-firestore.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword
+    } from "https://www.gstatic.com/firebasejs/10.3.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA7K4x1Di_xUaVt7MF08LfumJxc10dqa3c",
+      authDomain: "sample-firebase-ai-app-df21b.firebaseapp.com",
+      projectId: "sample-firebase-ai-app-df21b",
+      storageBucket: "sample-firebase-ai-app-df21b.firebasestorage.app",
+      messagingSenderId: "762970139210",
+      appId: "1:762970139210:web:149e9ab5e9593a484cd4b3"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    const form = document.getElementById("addItemForm");
+    const itemList = document.getElementById("itemList");
+
+    onAuthStateChanged(auth, user => {
+      if (!user) {
+        const email = prompt("請輸入後台帳號 Email：");
+        const password = prompt("請輸入密碼：");
+        signInWithEmailAndPassword(auth, email, password)
+          .then(() => loadItems())
+          .catch(err => alert("登入失敗：" + err.message));
+      } else {
+        loadItems();
+      }
+    });
+
+    async function loadItems() {
+      itemList.innerHTML = "";
+      const snapshot = await getDocs(collection(db, "items"));
+      snapshot.forEach(docItem => {
+        const data = docItem.data();
+        const div = document.createElement("div");
+        div.className = "item";
+        div.innerHTML = `
+          <h3>${data.title}</h3>
+          <p>${data.description || ''}</p>
+          <small>${data.category || ''}</small>
+          <small><a href="${data.image || '#'}" target="_blank">圖片</a></small>
+          <button data-id="${docItem.id}">刪除</button>
+        `;
+        div.querySelector("button").addEventListener("click", async () => {
+          await deleteDoc(doc(db, "items", docItem.id));
+          loadItems();
+        });
+        itemList.appendChild(div);
+      });
+    }
+
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      const newItem = {
+        title: form.title.value,
+        category: form.category.value,
+        description: form.description.value,
+        image: form.image.value
+      };
+      await addDoc(collection(db, "items"), newItem);
+      form.reset();
+      loadItems();
+    });
+  </script>
+</body>
+</html>
+
